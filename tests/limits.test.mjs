@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sanitizeLimits } from '../src/limits.js';
-import { classifyFailure, runRunner } from '../scripts/runner.mjs';
+import { classifyFailure, claudeEnv, runRunner } from '../scripts/runner.mjs';
 import { validateAuthJson } from '../src/security.js';
 test('quota snapshots retain only valid public window fields', () => {
   const w = {
@@ -76,6 +76,14 @@ test('multi-provider failure classification', () => {
     reconnect: true,
     error: 'CLAUDE_RECONNECT_REQUIRED',
   });
+  assert.equal(
+    classifyFailure('Invalid API key · Please run /login', 'claude').error,
+    'CLAUDE_RECONNECT_REQUIRED',
+  );
+  assert.equal(
+    classifyFailure('OAuth token has expired', 'claude').error,
+    'CLAUDE_RECONNECT_REQUIRED',
+  );
   assert.deepEqual(classifyFailure('credentials expired', 'antigravity'), {
     ok: false,
     reconnect: true,
@@ -87,9 +95,24 @@ test('multi-provider failure classification', () => {
     error: 'CODEX_RECONNECT_REQUIRED',
   });
 });
+test('claude env maps subscription token, api key and legacy bearer', () => {
+  const oauth = claudeEnv('/h', { oauthToken: 'sk-ant-oat01-x', apiKey: 'sk-ant-api' });
+  assert.equal(oauth.CLAUDE_CODE_OAUTH_TOKEN, 'sk-ant-oat01-x');
+  assert.equal(oauth.ANTHROPIC_API_KEY, undefined);
+  assert.equal(oauth.CLAUDE_CONFIG_DIR, '/h');
+  assert.equal(oauth.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, '1');
+  const api = claudeEnv('/h', { apiKey: 'sk-ant-api' });
+  assert.equal(api.ANTHROPIC_API_KEY, 'sk-ant-api');
+  assert.equal(api.CLAUDE_CODE_OAUTH_TOKEN, undefined);
+  const legacy = claudeEnv('/h', { tokens: { access_token: 'bearer' } });
+  assert.equal(legacy.ANTHROPIC_AUTH_TOKEN, 'bearer');
+  assert.equal(claudeEnv('/h', null).CLAUDE_CODE_OAUTH_TOKEN, undefined);
+});
 test('multi-provider auth json validation', () => {
   assert.throws(() => validateAuthJson({ auth_mode: 'claude' }, 'claude'));
   assert.ok(validateAuthJson({ auth_mode: 'claude', apiKey: 'sk-ant-test' }, 'claude'));
+  assert.ok(validateAuthJson({ auth_mode: 'claude', oauthToken: 'sk-ant-oat01-test' }, 'claude'));
+  assert.throws(() => validateAuthJson({ auth_mode: 'claude', oauthToken: '' }, 'claude'));
   assert.throws(() => validateAuthJson({ auth_mode: 'antigravity' }, 'antigravity'));
   assert.ok(validateAuthJson({ auth_mode: 'antigravity', oauthToken: 'ya29.test' }, 'antigravity'));
 });

@@ -48,6 +48,8 @@ with tarfile.open(vendor / lock['node']['filename']) as archive:
 with tarfile.open(vendor / lock['codex']['filename']) as archive:
     for name in ['bin/codex', 'bin/codex-code-mode-host', 'codex-resources/bwrap', 'codex-path/rg']:
         put('vendor/' + name, archive.extractfile('package/vendor/x86_64-unknown-linux-musl/' + name), True)
+with tarfile.open(vendor / lock['claude']['filename']) as archive:
+    put('vendor/bin/claude', archive.extractfile('package/claude'), True)
 for name in ['scripts/runner.mjs', 'scripts/limits.mjs', 'src/limits.js', 'scripts/vm-runner.mjs', 'scripts/private-config.mjs', 'src/security.js', 'infra/codex-prewarmer.service']:
     with (repo / name).open('rb') as source:
         put(name, source)

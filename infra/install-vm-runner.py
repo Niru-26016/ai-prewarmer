@@ -62,7 +62,7 @@ with tarfile.open(archive) as tar:
         if not member.isfile() or rel.is_absolute() or '..' in rel.parts:raise RuntimeError('Unsafe archive entry')
         target=destination/rel;target.parent.mkdir(parents=True,exist_ok=True)
         with tar.extractfile(member) as source,target.open('wb') as output:shutil.copyfileobj(source,output,512*1024)
-        target.chmod(0o755 if member.name in ['runtime/bin/node','vendor/bin/codex','vendor/bin/codex-code-mode-host','vendor/codex-resources/bwrap','vendor/codex-path/rg'] else 0o644)
+        target.chmod(0o755 if member.name in ['runtime/bin/node','vendor/bin/codex','vendor/bin/claude','vendor/bin/codex-code-mode-host','vendor/codex-resources/bwrap','vendor/codex-path/rg'] else 0o644)
         if member.name!='manifest.json' and digest(target)!=files[member.name]:raise RuntimeError('Payload file checksum mismatch')
 if config is not None:
     private=Path('/etc/codex-prewarmer')
@@ -80,13 +80,14 @@ shutil.copyfile(destination/'infra/codex-prewarmer.service',unit);unit.chmod(0o6
 run(['systemd-analyze','verify',str(unit)])
 node_version=run([str(current/'runtime/bin/node'),'--version'])
 codex_version=run([str(current/'vendor/bin/codex'),'--version'])
+claude_version=run([str(current/'vendor/bin/claude'),'--version'])
 run(['systemctl','daemon-reload'])
 if not args.stage_only:
     run(['systemctl','enable','--now','codex-prewarmer.service'])
     time.sleep(2)
 properties=run(['systemctl','show','codex-prewarmer.service','--property=ActiveState,SubState,MainPID,MemoryCurrent,MemoryPeak,MemoryMax,MemorySwapMax,CPUQuotaPerSecUSec,NRestarts,DynamicUser,NoNewPrivileges,PrivateTmp,ProtectHome,ProtectSystem,LimitCORE'])
 after=health()
-report={'installedAt':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'release':release,'releaseSha256':expected,'installationState':'staged' if args.stage_only else 'started','credentialProvisioned':config is not None,'serviceStartRequested':not args.stage_only,'nodeVersion':node_version,'codexVersion':codex_version,'serviceProperties':dict(line.split('=',1) for line in properties.splitlines()),'containersBefore':before,'containersAfter':after,'existingContainerProcessesUnchanged':before==after,'accountRequestSent':None}
+report={'installedAt':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'release':release,'releaseSha256':expected,'installationState':'staged' if args.stage_only else 'started','credentialProvisioned':config is not None,'serviceStartRequested':not args.stage_only,'nodeVersion':node_version,'codexVersion':codex_version,'claudeVersion':claude_version,'serviceProperties':dict(line.split('=',1) for line in properties.splitlines()),'containersBefore':before,'containersAfter':after,'existingContainerProcessesUnchanged':before==after,'accountRequestSent':None}
 (base/'installation.json').write_text(json.dumps(report,indent=2)+'\n')
 if (stage/'runner.json').exists():(stage/'runner.json').unlink()
 print(json.dumps(report))

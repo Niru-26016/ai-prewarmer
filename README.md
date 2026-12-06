@@ -150,10 +150,22 @@ node scripts/seed-auth.mjs https://your-worker.workers.dev .build/codex-connecti
 
 ### Anthropic Claude Code
 
+Claude Code keeps its interactive login in the macOS Keychain, and `~/.claude.json` holds only settings and project history, so neither can be uploaded. Create a long-lived subscription token instead (requires a Claude subscription; valid for about a year):
+
 ```bash
-claude login
-node scripts/seed-auth.mjs https://your-worker.workers.dev ~/.claude.json --allow-credential-upload --provider=claude
+claude setup-token
 ```
+
+Save the printed `sk-ant-oat…` token to a private file and upload it:
+
+```bash
+mkdir -p .build/claude-connection && chmod 700 .build/claude-connection
+pbpaste > .build/claude-connection/token && chmod 600 .build/claude-connection/token
+node scripts/seed-auth.mjs https://your-worker.workers.dev .build/claude-connection/token --allow-credential-upload --provider=claude
+rm .build/claude-connection/token
+```
+
+The runner passes it to `claude -p` as `CLAUDE_CODE_OAUTH_TOKEN`. A JSON file of the form `{"auth_mode":"claude","oauthToken":"sk-ant-oat…"}` also works. An `apiKey` is accepted too, but it bills per use and does not warm your subscription's usage limits.
 
 ### Google Antigravity
 

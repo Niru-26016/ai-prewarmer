@@ -113,6 +113,7 @@ export function validateAuthJson(payload, provider = null) {
       payload.auth_mode !== 'claude' ||
       (!payload.sessionKey &&
         !payload.apiKey &&
+        !(typeof payload.oauthToken === 'string' && payload.oauthToken) &&
         (!payload.tokens || typeof payload.tokens !== 'object'))
     )
       throw new Error('INVALID_CLAUDE_AUTH');

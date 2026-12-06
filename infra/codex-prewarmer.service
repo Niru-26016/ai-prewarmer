@@ -34,9 +34,10 @@ ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
 MemoryAccounting=yes
-MemoryHigh=192M
-MemoryMax=256M
-MemorySwapMax=512M
+# Claude Code is a ~380 MB native binary; 256M would OOM-stop the whole unit.
+MemoryHigh=384M
+MemoryMax=512M
+MemorySwapMax=768M
 CPUQuota=25%
 CPUWeight=10
 IOWeight=10

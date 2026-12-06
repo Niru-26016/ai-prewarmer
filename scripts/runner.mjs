@@ -17,7 +17,7 @@ export function classifyFailure(text, provider = 'codex') {
   )
     return { ok: false, reconnect: false, error: 'RATE_LIMITED' };
   if (
-    /refresh_token_reused|invalid_grant|refresh token.*(?:expired|revoked)|authentication required|please (?:log|sign) in|401 Unauthorized|token expired|credentials expired|invalid_api_key|invalid x-api-key|unauthorized/i.test(
+    /refresh_token_reused|invalid_grant|refresh token.*(?:expired|revoked)|authentication required|please (?:log|sign) in|401 Unauthorized|token expired|credentials expired|invalid_api_key|invalid x-api-key|unauthorized|run \/login|oauth token (?:has )?(?:expired|been revoked|is invalid)/i.test(
       text,
     )
   ) {
@@ -82,18 +82,32 @@ export async function runCodex(home) {
     });
   });
 }
+/**
+ * Environment for a headless `claude -p` run.
+ * - oauthToken: long-lived subscription token from `claude setup-token` → CLAUDE_CODE_OAUTH_TOKEN.
+ * - apiKey: Console API key → ANTHROPIC_API_KEY (billed per use; does not warm subscription limits).
+ * - tokens.access_token: legacy bearer for an API gateway → ANTHROPIC_AUTH_TOKEN.
+ */
+export function claudeEnv(home, authJson = null) {
+  const oauthToken =
+    typeof authJson?.oauthToken === 'string' && authJson.oauthToken ? authJson.oauthToken : '';
+  return {
+    PATH: process.env.PATH,
+    HOME: home,
+    CLAUDE_CONFIG_DIR: home,
+    LANG: 'C.UTF-8',
+    // No auto-updater, telemetry or error reporting from the sandboxed run.
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    ...(oauthToken ? { CLAUDE_CODE_OAUTH_TOKEN: oauthToken } : {}),
+    ...(!oauthToken && authJson?.apiKey ? { ANTHROPIC_API_KEY: authJson.apiKey } : {}),
+    ...(!oauthToken && !authJson?.apiKey && authJson?.tokens?.access_token
+      ? { ANTHROPIC_AUTH_TOKEN: authJson.tokens.access_token }
+      : {}),
+  };
+}
 export async function runClaude(home, authJson = null) {
   return new Promise((resolve) => {
-    const env = {
-      PATH: process.env.PATH,
-      HOME: home,
-      CLAUDE_CONFIG_DIR: home,
-      LANG: 'C.UTF-8',
-      ...(authJson?.apiKey ? { ANTHROPIC_API_KEY: authJson.apiKey } : {}),
-      ...(authJson?.tokens?.access_token
-        ? { ANTHROPIC_AUTH_TOKEN: authJson.tokens.access_token }
-        : {}),
-    };
+    const env = claudeEnv(home, authJson);
     const child = spawn('claude', ['-p', 'Reply with the single word OK.'], {
       cwd: home,
       env,

@@ -8,7 +8,7 @@ The runner is isolated with defense-in-depth measures:
 
 - **Dedicated Service User**: Runs under an unprivileged user created dynamically by systemd.
 - **Filesystem Isolation**: Runs with a strictly read-only root filesystem view, a private `/tmp` directory, and hidden `/home` directories.
-- **Resource Limits**: Configured with strict resident memory limits (`256M`), swap limits (`512M`), and CPU quotas to avoid starvation on small instances.
+- **Resource Limits**: Configured with strict resident memory limits (`512M`, throttled from `384M`), swap limits (`768M`), and CPU quotas to avoid starvation on small instances.
 - **Ephemeral Credentials**: For each claimed warmup, credentials are written into a temporary `mode 0700` directory, used for execution, and immediately wiped upon completion.
 - **No Plaintext Tokens on Disk**: Tokens are only ever decrypted in volatile memory during the active execution lease.
 
@@ -32,7 +32,7 @@ On your development machine:
 python3 scripts/package-vm-runner.py
 ```
 
-This verifies the pinned runtime binaries, builds the payload, and produces:
+This verifies the pinned runtime binaries in `runner/vendor-lock.json` (Node, Codex CLI and the Claude Code `linux-x64` CLI), builds the payload, and produces:
 
 - `.build/vm-packages/vm-TIMESTAMP.tgz`
 - A corresponding SHA-256 checksum manifest.

@@ -56,13 +56,32 @@ const status = await fetch(`${base}/api/status`, {
 });
 if (!status.ok || !(await status.json()).connectionAllowed)
   throw Error('This deployment has locked Codex connections. No auth file was read.');
-const auth = JSON.parse(await readFile(fileArg, 'utf8'));
+const raw = (await readFile(fileArg, 'utf8')).trim();
+let auth;
+if (providerArg === 'claude' && /^sk-ant-oat/.test(raw)) {
+  // A file holding only the token printed by `claude setup-token`.
+  auth = { auth_mode: 'claude', oauthToken: raw };
+} else {
+  auth = JSON.parse(raw);
+}
+if (
+  providerArg === 'claude' &&
+  (auth.oauthAccount || auth.projects) &&
+  !auth.oauthToken &&
+  !auth.apiKey
+)
+  throw Error(
+    'This looks like ~/.claude.json (settings and project history), which holds no token. Run `claude setup-token` and upload the token it prints instead.',
+  );
 if (providerArg === 'codex') {
   if (auth.auth_mode !== 'chatgpt' || !auth.tokens?.refresh_token)
     throw Error('Not file-backed ChatGPT authentication.');
 } else if (providerArg === 'claude') {
   if (!auth.auth_mode) auth.auth_mode = 'claude';
-  if (auth.auth_mode !== 'claude' || (!auth.sessionKey && !auth.apiKey && !auth.tokens))
+  if (
+    auth.auth_mode !== 'claude' ||
+    (!auth.oauthToken && !auth.sessionKey && !auth.apiKey && !auth.tokens)
+  )
     throw Error('Not valid Claude authentication.');
 } else if (providerArg === 'antigravity') {
   if (!auth.auth_mode) auth.auth_mode = 'antigravity';

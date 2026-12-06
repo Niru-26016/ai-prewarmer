@@ -29,6 +29,8 @@ export type AuthJson =
       tokens?: { [key: string]: unknown };
       sessionKey?: string;
       apiKey?: string;
+      /** Long-lived subscription token from `claude setup-token`. */
+      oauthToken?: string;
       [key: string]: unknown;
     }
   | {
